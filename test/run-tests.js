@@ -1,0 +1,90 @@
+// Zero-dependency unit tests for the pure logic in lib.js.
+// Run: `node test/run-tests.js`  (exit 0 = pass, 1 = fail)
+const { toCSV, csvEscape, scoreKeyword, buildSummary } = require('../lib.js');
+
+let pass = 0, fail = 0;
+function ok(cond, msg) { if (cond) { pass++; } else { fail++; console.error('  ✗ ' + msg); } }
+function eq(a, b, msg) { ok(a === b, `${msg} — expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); }
+function group(name, fn) { console.log('• ' + name); fn(); }
+
+// helper: a per-keyword bucket with overridable fields
+const bucket = (o) => Object.assign(
+  { gig_count: 50, top_rated: 0, pro: 0, level_2: 0, level_1: 0, new_seller: 0, promoted: 0 }, o);
+
+group('scoreKeyword — discrimination', () => {
+  const open = scoreKeyword(bucket({ gig_count: 40, new_seller: 20, level_1: 12, top_rated: 2, pro: 1, level_2: 3, promoted: 2 }), 85);
+  ok(open.opportunity_score >= 70, 'open market scores >= 70');
+  eq(open.opportunity_label, 'Strong opening', 'open market label');
+
+  const sat = scoreKeyword(bucket({ gig_count: 48, top_rated: 20, pro: 14, level_2: 10, new_seller: 1, level_1: 1, promoted: 22 }), 18);
+  ok(sat.opportunity_score < 40, 'saturated market scores < 40');
+  eq(sat.opportunity_label, 'Saturated', 'saturated label');
+
+  ok(open.opportunity_score > sat.opportunity_score, 'open beats saturated');
+});
+
+group('scoreKeyword — label boundaries', () => {
+  // all-neutral market: strongFrac 0, weakFrac 0, adFrac 0, price drives it
+  eq(scoreKeyword(bucket({ top_rated: 0, pro: 0, level_2: 0, promoted: 0 }), 100).opportunity_label, 'Strong opening', '>=70 at full price+no competition');
+  // a label always comes back as one of the four
+  const labels = ['Strong opening', 'Worth a look', 'Contested', 'Saturated'];
+  ok(labels.includes(scoreKeyword(bucket({}), 50).opportunity_label), 'label is one of the four');
+});
+
+group('scoreKeyword — edge cases (no NaN / no crash)', () => {
+  const zero = scoreKeyword(bucket({ gig_count: 0 }), '');
+  ok(Number.isFinite(zero.opportunity_score), 'gig_count 0 → finite score (no div-by-zero)');
+  const noPrice = scoreKeyword(bucket({ gig_count: 10, new_seller: 5 }), '');
+  ok(Number.isFinite(noPrice.opportunity_score), "median '' → finite score");
+  ok(typeof zero.score_reasons === 'string' && zero.score_reasons.length > 0, 'reasons always a non-empty string');
+});
+
+group('buildSummary — aggregation', () => {
+  const rows = [
+    { keyword: 'logo design', price_usd: '50', level: 'Top Rated', is_promoted: '1', reviews: '1,200', seller_name: 'A', gig_url: 'u1' },
+    { keyword: 'logo design', price_usd: '100', level: 'Level 2', is_promoted: 0, reviews: '300', seller_name: 'B', gig_url: 'u2' },
+    { keyword: 'logo design', price_usd: '30', level: 'New Seller', is_promoted: 1, reviews: '5', seller_name: 'C', gig_url: 'u3' },
+    { keyword: 'voiceover', price_usd: '20', level: 'Level 1', is_promoted: 0, reviews: '40', seller_name: 'D', gig_url: 'u4' },
+  ];
+  const sum = buildSummary(rows);
+  eq(sum.length, 2, 'two keyword buckets');
+  const logo = sum.find((r) => r.keyword === 'logo design');
+  eq(logo.gig_count, 3, 'gig_count counts rows');
+  eq(logo.top_rated_count, 1, 'top_rated counted');
+  eq(logo.level_2_count, 1, 'level_2 counted');
+  eq(logo.new_seller_count, 1, 'new_seller counted');
+  eq(logo.promoted_count, 2, "is_promoted accepts both '1' and 1");
+  eq(logo.organic_count, 1, 'organic = gig_count - promoted');
+  eq(logo.median_price_usd, 50, 'median price of [30,50,100]');
+  eq(logo.min_price_usd, 30, 'min price');
+  eq(logo.max_price_usd, 100, 'max price');
+  eq(logo.top_seller, 'A', 'top_seller = highest review count (1,200)');
+  eq(logo.top_seller_reviews, 1200, 'review string parsed (commas stripped)');
+  ok('opportunity_score' in logo && 'opportunity_label' in logo && 'score_reasons' in logo, 'score columns present');
+});
+
+group('buildSummary — sort + empties', () => {
+  eq(buildSummary([]).length, 0, 'empty input → empty summary');
+  const rows = [
+    { keyword: 'easy', price_usd: '90', level: 'New Seller', is_promoted: 0, reviews: '1' },
+    { keyword: 'easy', price_usd: '95', level: 'Level 1', is_promoted: 0, reviews: '1' },
+    { keyword: 'hard', price_usd: '15', level: 'Top Rated', is_promoted: 1, reviews: '9000' },
+    { keyword: 'hard', price_usd: '15', level: 'Pro', is_promoted: 1, reviews: '8000' },
+  ];
+  const sum = buildSummary(rows);
+  eq(sum[0].keyword, 'easy', 'best opportunity sorts first');
+  ok(sum[0].opportunity_score > sum[1].opportunity_score, 'descending by score');
+});
+
+group('toCSV / csvEscape', () => {
+  eq(toCSV([]), '', 'empty rows → empty string');
+  eq(toCSV([{ a: 1, b: 2 }]), 'a,b\n1,2', 'header from keys + one row');
+  eq(csvEscape('hi, there'), '"hi, there"', 'comma triggers quoting');
+  eq(csvEscape('say "hi"'), '"say ""hi"""', 'inner quotes doubled + wrapped');
+  eq(csvEscape('line1\nline2'), '"line1\nline2"', 'newline triggers quoting');
+  eq(csvEscape(null), '', 'null → empty');
+  eq(toCSV([{ a: 'x,y', b: 'z' }]), 'a,b\n"x,y",z', 'row value with comma escaped in full CSV');
+});
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

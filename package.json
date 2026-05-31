@@ -1,0 +1,10 @@
+{
+  "name": "gigscout",
+  "version": "4.1.0",
+  "private": true,
+  "description": "GigScout — local Fiverr gig opportunity finder (Chrome MV3 extension).",
+  "scripts": {
+    "test": "node test/run-tests.js",
+    "icons": "node scripts/make-icons.mjs"
+  }
+}
