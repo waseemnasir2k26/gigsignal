@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Fiverr SERP + Detail Scraper v4.1",
+  "version": "4.1.0",
+  "description": "Single-CSV mode: accumulates all rows, drops one _ALL.csv + _SUMMARY.csv at end + crash-safe checkpoint every 20 kw.",
+  "permissions": ["downloads", "clipboardWrite", "storage", "alarms", "scripting", "tabs", "offscreen"],
+  "host_permissions": ["https://www.fiverr.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.fiverr.com/*"],
+      "js": ["inject-main.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://www.fiverr.com/search/gigs*", "https://www.fiverr.com/categories/*"],
+      "js": ["content.js"],
+      "css": ["panel.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.fiverr.com/*"],
+      "exclude_matches": [
+        "https://www.fiverr.com/search/*",
+        "https://www.fiverr.com/categories/*",
+        "https://www.fiverr.com/inbox/*",
+        "https://www.fiverr.com/users/*",
+        "https://www.fiverr.com/orders/*",
+        "https://www.fiverr.com/login*",
+        "https://www.fiverr.com/signup*",
+        "https://www.fiverr.com/support*",
+        "https://www.fiverr.com/help*",
+        "https://www.fiverr.com/pro*",
+        "https://www.fiverr.com/business*"
+      ],
+      "js": ["detail.js"],
+      "css": ["panel.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["keywords.json", "offscreen.html"],
+      "matches": ["https://www.fiverr.com/*"]
+    }
+  ]
+}
