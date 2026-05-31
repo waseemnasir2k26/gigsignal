@@ -716,10 +716,42 @@
   });
 
   // Listen for completion
+  function oppEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+  // In-extension ranked opportunity report — renders the scored top keywords
+  // straight into the panel so the user never has to open a spreadsheet.
+  function renderOpps(opps) {
+    const host = document.getElementById('fvr-q-meta');
+    if (!host || !host.parentNode) return;
+    let box = document.getElementById('fvr-opps');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'fvr-opps';
+      box.style.cssText = 'margin-top:8px;max-height:260px;overflow:auto;border-top:1px solid rgba(201,161,74,0.4);padding-top:6px;';
+      host.parentNode.insertBefore(box, host.nextSibling);
+    }
+    if (!opps || !opps.length) { box.innerHTML = '<div style="font-size:11px;opacity:.7">No ranked opportunities (run produced no keyword summary).</div>'; return; }
+    const colors = { 'Strong opening': '#3fa34d', 'Worth a look': '#c9a14a', 'Contested': '#d9822b', 'Saturated': '#8a8a8a' };
+    const rows = opps.map((o, i) => {
+      const c = colors[o.opportunity_label] || '#c9a14a';
+      const price = o.median_price_usd ? '$' + o.median_price_usd : '—';
+      return '<div style="display:grid;grid-template-columns:16px 32px 1fr;gap:6px;align-items:start;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:11px;line-height:1.35;">'
+        + '<span style="opacity:.55;">' + (i + 1) + '</span>'
+        + '<span style="background:' + c + ';color:#0e1a3a;font-weight:700;text-align:center;border-radius:3px;padding:2px 0;height:fit-content;">' + o.opportunity_score + '</span>'
+        + '<span><b>' + oppEsc(o.keyword) + '</b> <span style="color:' + c + ';">· ' + oppEsc(o.opportunity_label) + '</span>'
+        + '<br><span style="opacity:.6;">' + (o.gig_count || 0) + ' gigs · median ' + price + '</span>'
+        + '<br><span style="opacity:.7;font-style:italic;">' + oppEsc(o.score_reasons) + '</span></span>'
+        + '</div>';
+    }).join('');
+    box.innerHTML = '<div style="font-size:11px;font-weight:700;color:#c9a14a;margin-bottom:4px;letter-spacing:.04em;">TOP OPPORTUNITIES — best first</div>' + rows;
+  }
+
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg.type === 'FVR_DONE') {
       setQMeta(`✓ ALL DONE. Done: ${msg.summary.done.length}. Failed: ${msg.summary.failed.length}. Rows: ${msg.summary.total_rows}.`);
       setPrev(msg.summary);
+      renderOpps(msg.opportunities || []);
     }
   });
 

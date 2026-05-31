@@ -164,6 +164,54 @@ async function flushCurrentKwRows() {
   }
 }
 
+// ── Opportunity scoring ─────────────────────────────────────────────────────
+// Composite 0-100 "how enterable is this keyword's market" score, computed
+// purely from the per-keyword SERP aggregates already gathered (gig counts,
+// seller-level mix, price spread, promoted share) — NO extra per-card DOM
+// fields required, so it is robust to selector drift. Higher = better opening
+// for a new seller entering the niche. Weights are tunable in one place.
+const SCORE_WEIGHTS = { competition: 0.40, beatability: 0.25, price: 0.20, adPressure: 0.15 };
+const SCORE_PRICE_FULL = 100; // median $ at which price-health maxes out
+
+function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+
+// b = raw per-keyword bucket; med = median price (number or '')
+function scoreKeyword(b, med) {
+  const n = b.gig_count || 1;
+  const strongFrac = clamp01((b.top_rated + b.pro + b.level_2) / n); // crowd you out
+  const weakFrac = clamp01((b.new_seller + b.level_1) / n);          // beatable
+  const adFrac = clamp01(b.promoted / n);                            // paid pressure
+  const medNum = typeof med === 'number' && !isNaN(med) ? med : 0;
+  const priceHealth = clamp01(medNum / SCORE_PRICE_FULL);
+
+  const score01 =
+    SCORE_WEIGHTS.competition * (1 - strongFrac) +
+    SCORE_WEIGHTS.beatability * weakFrac +
+    SCORE_WEIGHTS.price * priceHealth +
+    SCORE_WEIGHTS.adPressure * (1 - adFrac);
+  const score = Math.round(clamp01(score01) * 100);
+
+  let label;
+  if (score >= 70) label = 'Strong opening';
+  else if (score >= 55) label = 'Worth a look';
+  else if (score >= 40) label = 'Contested';
+  else label = 'Saturated';
+
+  // explainability — name the biggest 1-3 drivers behind the number
+  const reasons = [];
+  const pct = (x) => Math.round(x * 100) + '%';
+  if (strongFrac >= 0.5) reasons.push(`crowded: ${pct(strongFrac)} top-rated/pro/L2`);
+  else if (strongFrac <= 0.25) reasons.push(`few strong incumbents (${pct(strongFrac)})`);
+  if (weakFrac >= 0.4) reasons.push(`beatable field: ${pct(weakFrac)} new/L1`);
+  if (medNum >= 80) reasons.push(`healthy median $${medNum}`);
+  else if (medNum && medNum <= 25) reasons.push(`price race: median $${medNum}`);
+  if (adFrac >= 0.35) reasons.push(`ad-heavy: ${pct(adFrac)} promoted`);
+  else if (adFrac <= 0.1 && b.gig_count >= 10) reasons.push(`light paid competition (${pct(adFrac)})`);
+  if (!reasons.length) reasons.push('balanced market');
+
+  return { opportunity_score: score, opportunity_label: label, score_reasons: reasons.join('; ') };
+}
+
 async function finalizeRun() {
   await flushCurrentKwRows();
   const s = await getState();
@@ -204,8 +252,12 @@ async function finalizeRun() {
     const min = prices.length ? prices[0] : '';
     const max = prices.length ? prices[prices.length - 1] : '';
     const organic = b.gig_count - b.promoted;
+    const sc = scoreKeyword(b, med);
     return {
       keyword: b.keyword,
+      opportunity_score: sc.opportunity_score,
+      opportunity_label: sc.opportunity_label,
+      score_reasons: sc.score_reasons,
       gig_count: b.gig_count,
       organic_count: organic,
       promoted_count: b.promoted,
@@ -222,20 +274,32 @@ async function finalizeRun() {
       top_seller_reviews: b.top_seller_reviews,
       top_seller_url: b.top_seller_url
     };
-  }).sort((a, b) => (a.top_rated_count + a.pro_count) - (b.top_rated_count + b.pro_count));
+  }).sort((a, b) => b.opportunity_score - a.opportunity_score);
   await downloadCSV(`fiverr-scrape/${date}/_SUMMARY-${time}.csv`, summary);
+  const topOpps = summary.slice(0, 15).map((r) => ({
+    keyword: r.keyword,
+    opportunity_score: r.opportunity_score,
+    opportunity_label: r.opportunity_label,
+    score_reasons: r.score_reasons,
+    gig_count: r.gig_count,
+    median_price_usd: r.median_price_usd,
+  }));
   await setState({ active: false, current: null });
-  notifyDone();
+  notifyDone(topOpps);
 }
 
-async function notifyDone() {
+async function notifyDone(opportunities) {
   const s = await getState();
   chrome.alarms.clear(NEXT_ALARM);
   chrome.alarms.clear(WATCHDOG_ALARM);
   chrome.alarms.clear(KEEPALIVE_ALARM);
   if (s.tabId != null) {
     try {
-      chrome.tabs.sendMessage(s.tabId, { type: 'FVR_DONE', summary: { done: s.done, failed: s.failed, total_rows: s.allRows.length } });
+      chrome.tabs.sendMessage(s.tabId, {
+        type: 'FVR_DONE',
+        summary: { done: s.done, failed: s.failed, total_rows: s.allRows.length },
+        opportunities: Array.isArray(opportunities) ? opportunities : [],
+      });
     } catch (e) {}
   }
 }
