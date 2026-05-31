@@ -454,11 +454,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.type === 'FVR_STOP') {
-        await flushCurrentKwRows();
-        await setState({ active: false, paused: false, queue: [], current: null });
+        const s = await getState();
+        // Stop the engine first so no queued alarm can fire mid-finalize.
         chrome.alarms.clear(NEXT_ALARM);
         chrome.alarms.clear(WATCHDOG_ALARM);
-        chrome.alarms.clear(KEEPALIVE_ALARM);
+        // Drain the queue but keep `active` true so finalizeRun runs its merge once.
+        await setState({ paused: false, queue: [], current: null });
+        // Guard against double-finalize: only finalize if a run was actually live.
+        // finalizeRun() flushes currentKwRows, builds _ALL/_SUMMARY (skipping empty),
+        // sets active=false and calls notifyDone() (which clears KEEPALIVE).
+        if (s.active) {
+          await finalizeRun();
+        } else {
+          await setState({ active: false });
+          chrome.alarms.clear(KEEPALIVE_ALARM);
+        }
         sendResponse({ ok: true });
         return;
       }

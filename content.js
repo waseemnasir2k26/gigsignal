@@ -376,7 +376,7 @@
   panel.id = 'fvr-scraper-panel';
   panel.innerHTML = `
     <div class="fvr-row fvr-header" id="fvr-header">
-      <strong>Fiverr Scraper v4.0.0</strong>
+      <strong id="fvr-title">GigScout</strong>
       <button id="fvr-close" title="Hide">×</button>
     </div>
     <div class="fvr-meta" id="fvr-meta">Ready.</div>
@@ -397,8 +397,15 @@
       <label style="font-size:11px;flex:1">Pages per keyword</label>
       <input id="fvr-pages" type="number" value="1" min="1" max="10" style="width:48px"/>
     </div>
+    <div class="fvr-row"><label style="font-size:11px;flex:1">Your keywords (one per line or comma-separated)</label></div>
+    <textarea id="fvr-kw-input" placeholder="logo design&#10;wordpress development&#10;or: logo design, seo audit, video editing" style="width:100%;height:80px;background:#050a1f;color:#efe9da;border:1px solid #c9a14a;border-radius:4px;padding:4px;font-size:11px;font-family:monospace"></textarea>
     <div class="fvr-row">
-      <button id="fvr-load-kw">Load keywords</button>
+      <button id="fvr-use-kw">Use these keywords</button>
+      <button id="fvr-load-kw">Load sample keywords</button>
+    </div>
+    <div class="fvr-meta" id="fvr-kw-warn" style="display:none;color:#e0b84a"></div>
+    <div class="fvr-meta" style="border:0;padding:2px 0;color:#cfc8b8">Tip: if Chrome's "Ask where to save each file before downloading" is ON, you'll get a save dialog per CSV mid-run. Turn it off (Settings → Downloads) for a walk-away run.</div>
+    <div class="fvr-row">
       <button id="fvr-start">Start</button>
     </div>
     <div class="fvr-row">
@@ -430,6 +437,14 @@
     </div>
   `;
   document.body.appendChild(panel);
+
+  // Render version from the manifest at runtime — never hardcode (AUDIT #10).
+  (function setPanelVersion() {
+    let v = '';
+    try { v = chrome.runtime.getManifest().version || ''; } catch (e) {}
+    const t = document.getElementById('fvr-title');
+    if (t) t.textContent = v ? `GigScout v${v}` : 'GigScout';
+  })();
 
   // Drag panel by header
   (function makeDraggable() {
@@ -519,27 +534,99 @@
   };
 
   // ---------------- Auto-queue ----------------
+  // `loadedKeywords` is the array the run queue consumes — it is sent verbatim as
+  // `keywords` in the FVR_START message to background.js. Both the user textarea
+  // ("Use these keywords") and the bundled sample list now feed THIS variable.
   let loadedKeywords = [];
   let loadedPagesPerKw = 1;
 
+  const KW_STORAGE_KEY = 'gs_user_keywords';   // persisted user keyword list (AUDIT #1)
+  const KW_WARN_THRESHOLD = 25;                // soft guardrail size (AUDIT #17)
+  let kwWarnAck = false;                        // user acknowledged the long-list warning
+
+  // Parse a textarea blob: accept one-per-line AND/OR comma-separated. Trim, drop
+  // empties, dedupe (case-insensitive) while preserving first-seen order/casing.
+  function parseKeywordInput(raw) {
+    if (!raw) return [];
+    const parts = String(raw).split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
+    const seen = new Set();
+    const out = [];
+    for (const p of parts) {
+      const k = p.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(p);
+    }
+    return out;
+  }
+
+  function setKwWarn(msg) {
+    const el = document.getElementById('fvr-kw-warn');
+    if (!el) return;
+    if (msg) { el.textContent = msg; el.style.display = ''; }
+    else { el.textContent = ''; el.style.display = 'none'; }
+  }
+
+  // Repopulate textarea from storage on panel load (AUDIT #1 — persistence).
+  (async function restoreUserKeywords() {
+    try {
+      const got = await chrome.storage.local.get(KW_STORAGE_KEY);
+      const saved = got && got[KW_STORAGE_KEY];
+      const ta = document.getElementById('fvr-kw-input');
+      if (ta && Array.isArray(saved) && saved.length) {
+        ta.value = saved.join('\n');
+        setQMeta(`Restored ${saved.length} saved keyword(s). Edit, then "Use these keywords".`);
+      }
+    } catch (e) {}
+  })();
+
+  // "Use these keywords" — load the user's textarea list into the run queue var,
+  // persist it, and reset the guardrail acknowledgement (list changed).
+  document.getElementById('fvr-use-kw').onclick = async () => {
+    const ta = document.getElementById('fvr-kw-input');
+    const kws = parseKeywordInput(ta ? ta.value : '');
+    if (!kws.length) { setKwWarn(''); setQMeta('No keywords entered. Type some or click "Load sample keywords".'); return; }
+    loadedKeywords = kws;
+    kwWarnAck = false;
+    try { await chrome.storage.local.set({ [KW_STORAGE_KEY]: kws }); } catch (e) {}
+    if (kws.length > KW_WARN_THRESHOLD) {
+      setKwWarn(`Heads up: ${kws.length} keywords is a long run — it takes longer and increases account / rate-limit risk. Click Start to confirm and proceed.`);
+    } else {
+      setKwWarn('');
+    }
+    setQMeta(`Ready: ${kws.length} keyword(s) loaded. Click Start.`);
+    setPrev(loadedKeywords);
+  };
+
+  // "Load sample keywords" — fill the textarea with the bundled defaults as an
+  // editable starting template (bundled list is no longer the only path; AUDIT #1).
   document.getElementById('fvr-load-kw').onclick = async () => {
     try {
       const url = chrome.runtime.getURL('keywords.json');
       const res = await fetch(url);
       const data = await res.json();
-      loadedKeywords = data.keywords || [];
-      loadedPagesPerKw = data.pages_per_keyword || 1;
+      const sample = data.keywords || [];
+      const ta = document.getElementById('fvr-kw-input');
+      if (ta) ta.value = sample.join('\n');
       const pagesInput = document.getElementById('fvr-pages');
-      if (pagesInput && data.pages_per_keyword) pagesInput.value = String(data.pages_per_keyword);
-      setQMeta(`Loaded ${loadedKeywords.length} keywords (v${data.version}). Click Start.`);
-      setPrev(loadedKeywords);
+      if (pagesInput && data.pages_per_keyword) { pagesInput.value = String(data.pages_per_keyword); loadedPagesPerKw = data.pages_per_keyword; }
+      setKwWarn('');
+      setQMeta(`Filled ${sample.length} sample keywords (v${data.version}). Edit them, then click "Use these keywords".`);
+      setPrev(sample);
     } catch (e) {
-      setQMeta('Failed to load keywords.json: ' + e.message);
+      setQMeta('Failed to load sample keywords.json: ' + e.message);
     }
   };
 
   document.getElementById('fvr-start').onclick = async () => {
-    if (!loadedKeywords.length) { setQMeta('Click "Load keywords" first.'); return; }
+    if (!loadedKeywords.length) { setQMeta('Enter keywords and click "Use these keywords" first.'); return; }
+    // Soft guardrail (AUDIT #17): long lists require one acknowledgement.
+    if (loadedKeywords.length > KW_WARN_THRESHOLD && !kwWarnAck) {
+      const ok = confirm(`You have ${loadedKeywords.length} keywords. Long runs take longer and increase account / rate-limit risk. Start anyway?`);
+      if (!ok) { setQMeta('Cancelled. Trim your list or proceed when ready.'); return; }
+      kwWarnAck = true;
+      setKwWarn('');
+    }
     const dmin = parseInt(document.getElementById('fvr-dmin').value, 10) || 22;
     const dmax = parseInt(document.getElementById('fvr-dmax').value, 10) || 48;
     const pages = parseInt(document.getElementById('fvr-pages').value, 10) || loadedPagesPerKw || 1;

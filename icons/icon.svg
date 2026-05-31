@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GigScout brand mark — navy field, gold concentric-radar "scout" glyph with a sweep tick.
+     Source of truth for the rasterized PNGs (see scripts/make-icons.mjs). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="r"><rect x="0" y="0" width="128" height="128" rx="26" ry="26"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect x="0" y="0" width="128" height="128" fill="#0e1a3a"/>
+    <!-- concentric radar rings -->
+    <circle cx="64" cy="64" r="44" fill="none" stroke="#c9a14a" stroke-width="6" opacity="0.45"/>
+    <circle cx="64" cy="64" r="30" fill="none" stroke="#c9a14a" stroke-width="6" opacity="0.7"/>
+    <circle cx="64" cy="64" r="10" fill="#c9a14a"/>
+    <!-- radar sweep arm to the upper-right (scout/target tick) -->
+    <line x1="64" y1="64" x2="100" y2="28" stroke="#c9a14a" stroke-width="7" stroke-linecap="round"/>
+  </g>
+</svg>

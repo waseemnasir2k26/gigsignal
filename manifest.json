@@ -1,8 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "Fiverr SERP + Detail Scraper v4.1",
+  "name": "GigScout — Fiverr Gig Opportunity Finder",
   "version": "4.1.0",
-  "description": "Single-CSV mode: accumulates all rows, drops one _ALL.csv + _SUMMARY.csv at end + crash-safe checkpoint every 20 kw.",
+  "description": "A local research tool for freelancers: explore Fiverr gigs in your own browser and spot low-competition opportunities for your next offer.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
   "permissions": ["downloads", "clipboardWrite", "storage", "alarms", "scripting", "tabs", "offscreen"],
   "host_permissions": ["https://www.fiverr.com/*"],
   "background": {

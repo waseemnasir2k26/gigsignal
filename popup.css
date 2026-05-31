@@ -1,0 +1,75 @@
+/* popup.css — GigScout toolbar popup. Uses brand tokens from tokens.css. */
+@import url("tokens.css");
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  width: 300px;
+  background: var(--gs-navy);
+  color: var(--gs-cream);
+  font-family: var(--gs-font);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.gs-popup { padding: 16px; }
+
+.gs-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.gs-logo { border-radius: 6px; display: block; }
+.gs-titles { display: flex; flex-direction: column; }
+.gs-title {
+  color: var(--gs-gold);
+  font-size: 16px;
+  letter-spacing: 0.3px;
+}
+.gs-tag {
+  color: var(--gs-cream-dim);
+  font-size: 11px;
+}
+
+.gs-blurb {
+  margin: 0 0 14px;
+  color: var(--gs-cream);
+  font-size: 12.5px;
+}
+
+.gs-btn-primary {
+  width: 100%;
+  background: var(--gs-gold);
+  color: var(--gs-navy);
+  border: none;
+  padding: 10px 12px;
+  border-radius: var(--gs-radius-sm);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+.gs-btn-primary:hover { background: var(--gs-gold-hover); }
+.gs-btn-primary:active { transform: translateY(1px); }
+
+.gs-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--gs-line);
+}
+.gs-link {
+  color: var(--gs-gold);
+  font-size: 11px;
+  text-decoration: none;
+  opacity: 0.6;
+  cursor: default;
+}
+.gs-soon {
+  color: var(--gs-cream-dim);
+  font-size: 10px;
+  font-style: italic;
+}

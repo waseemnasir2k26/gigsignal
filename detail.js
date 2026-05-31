@@ -352,7 +352,12 @@
 
   function extractEngagement() {
     const body = txtAll();
-    const out = { queue_count: '', orders_in_last_30_days: '', positive_reviews_pct: '' };
+    // NOTE: positive_reviews_pct removed (was a permanently-blank column).
+    // Fiverr does not expose a native "positive reviews %" field; it could only be
+    // derived from the 5/4/3/2/1-star breakdown in extractReviews(), and that regex
+    // is an all-or-nothing 5-capture match that frequently fails — not reliable
+    // enough to ship a column for. Revisit in Phase 4 if star data proves stable.
+    const out = { queue_count: '', orders_in_last_30_days: '' };
     const qM = body.match(/(\d[\d,]*)\s+orders?\s+in\s+queue/i);
     if (qM) out.queue_count = qM[1].replace(/,/g, '');
     const lM = body.match(/(\d[\d,]*)\s+orders?\s+in\s+the\s+last\s+30/i);
