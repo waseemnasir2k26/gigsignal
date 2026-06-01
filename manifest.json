@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "GigScout — Fiverr Gig Opportunity Finder",
-  "version": "4.1.0",
-  "description": "A local research tool for freelancers: explore Fiverr gigs in your own browser and spot low-competition opportunities for your next offer.",
+  "name": "GigSignal — Freelance Gig Opportunity Finder",
+  "version": "4.2.0",
+  "description": "GigSignal by SkynetLabs: explore freelance-marketplace gigs in your own browser, see trending keywords, and score low-competition opportunities for your next offer — all on your machine.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -17,7 +17,11 @@
     }
   },
   "permissions": ["downloads", "clipboardWrite", "storage", "alarms", "scripting", "tabs", "offscreen"],
-  "host_permissions": ["https://www.fiverr.com/*"],
+  "host_permissions": [
+    "https://www.fiverr.com/*",
+    "https://suggestqueries.google.com/*",
+    "https://www.google.com/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -57,7 +61,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["keywords.json", "offscreen.html"],
+      "resources": ["keywords.json", "trending.json", "offscreen.html"],
       "matches": ["https://www.fiverr.com/*"]
     }
   ]

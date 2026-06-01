@@ -1,8 +1,8 @@
-# PROJECT STATE — GigScout productization
-LAST UPDATED: 2026-05-31T (Phases 1-4 landed; live-check still blocked)
-CURRENT PHASE: 5 — Reliability/tests next (6 needs user decision)
+# PROJECT STATE — GigSignal productization (was "GigScout")
+LAST UPDATED: 2026-06-01 (renamed → GigSignal; Trending + Feedback tabs + footer shipped)
+CURRENT PHASE: 5 — Reliability/tests (6 needs user decision)
 DISTRIBUTION DECISION: undecided (blocks Phase 6)
-BRAND NAME (confirmed): GigScout used in code; CWS-availability check still pending
+BRAND NAME (LOCKED 2026-06-01): **GigSignal by SkynetLabs** — vetted clean across CWS / domain / trademark / social by 3 research agents. "GigScout" was a HARD-RED (live LLC gigscout.app + all domains). Also rejected as taken: RankGap (rankgap.io), NicheRadar (nicheradar.app), GigHunt/GigGap/GigRank/GigWell/GigRadar. GigSignal/GigLode/GigVein/GigSonar were the clean survivors; user picked GigSignal.
 
 ## Phase status
 - [x] Phase 0 Audit          (AUDIT.md done; live selector check STILL BLOCKED on tooling — see Blockers)
@@ -13,6 +13,16 @@ BRAND NAME (confirmed): GigScout used in code; CWS-availability check still pend
 - [~] Phase 5 Reliability/self-healing  (#16 DONE: pure logic → lib.js, 33 unit tests `npm test`. #7 remote selector health-check DEFERRED — adds a network fetch entangled w/ Phase 6 compliance)
 - [ ] Phase 6 Compliance & safety       (NEEDS USER: public CWS vs unlisted → manifest/permissions/masking-toggle)
 - [ ] Phase 7 Packaging & launch
+
+## 2026-06-01 session — rebrand + Trending/Feedback tabs (v4.1.0 → v4.2.0)
+- **Rename** GigScout → **GigSignal by SkynetLabs** across manifest, package.json, popup, panel title, docs. Storage keys kept (`gs_*`, `fvr_state`) to preserve user data.
+- **Tabbed panel** (content.js): 🔍 Scan (all prior UI) / 🔥 Trending / 💬 Feedback + always-visible footer.
+- **Trending tab**: SW handler `FVR_TRENDING` merges bundled `trending.json` (32 curated 2026 niches) with **live Google Autocomplete** (fetched in the service worker — `host_permissions` bypasses CORS, no key), diffs relevance vs `gs_trending_cache` → 📈 Rising / 🆕 New badges. Category chips + seed box + ＋-add-to-scan-list (wires Trending → Scan flow). **Pluggable**: swap `SUGGEST_URL`/`parseGoogleSuggest` to Fiverr's own suggest endpoint once captured (this also kills the brittle-selector dependency, AUDIT #7).
+- **Feedback tab**: 1-5★ + note → `mailto:info@skynetjoe.com` prefilled (subject/body, version-stamped) + direct email link.
+- **Footer**: "GigSignal by SkynetLabs · Built & designed by waseemnasir.com · skynetjoe.com" (panel + popup).
+- manifest: +host_permissions (suggestqueries.google.com, www.google.com); trending.json added to web_accessible_resources.
+- lib.js: +`normalizeKw`, `parseGoogleSuggest`, `mergeTrending`, `buildMailto` (pure). Tests: 33 → **55 green** (`npm test`). All JS `node --check` clean; all JSON valid.
+- ⛔ STILL PENDING USER: (a) live selector check (AUDIT §5) — unchanged; (b) **Fiverr endpoint capture** (HAR / Copy-as-cURL of suggest + search-results JSON, tokens redacted) → swap live trending source to Fiverr's own + optionally replace DOM scrape with structured JSON.
 
 ## Decisions log
 - 2026-05-31: Repo was NOT a git repo → `git init` + baseline commit `e220228` (engine as-is + handoff docs).

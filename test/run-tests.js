@@ -1,6 +1,6 @@
 // Zero-dependency unit tests for the pure logic in lib.js.
 // Run: `node test/run-tests.js`  (exit 0 = pass, 1 = fail)
-const { toCSV, csvEscape, scoreKeyword, buildSummary } = require('../lib.js');
+const { toCSV, csvEscape, scoreKeyword, buildSummary, normalizeKw, parseGoogleSuggest, mergeTrending, buildMailto } = require('../lib.js');
 
 let pass = 0, fail = 0;
 function ok(cond, msg) { if (cond) { pass++; } else { fail++; console.error('  ✗ ' + msg); } }
@@ -84,6 +84,54 @@ group('toCSV / csvEscape', () => {
   eq(csvEscape('line1\nline2'), '"line1\nline2"', 'newline triggers quoting');
   eq(csvEscape(null), '', 'null → empty');
   eq(toCSV([{ a: 'x,y', b: 'z' }]), 'a,b\n"x,y",z', 'row value with comma escaped in full CSV');
+});
+
+group('normalizeKw — prefix strip + collapse', () => {
+  eq(normalizeKw('Fiverr Logo Design'), 'logo design', 'strips "fiverr " + lowercases');
+  eq(normalizeKw('I will design a logo'), 'design a logo', 'strips "i will "');
+  eq(normalizeKw('  best   ai   voice  '), 'ai voice', 'strips "best " + collapses whitespace');
+  eq(normalizeKw(null), '', 'null → empty string');
+});
+
+group('parseGoogleSuggest — chrome client shape', () => {
+  const j = ['ai ', ['ai logo', 'ai voice over', 'ai agent'], [], { 'google:suggestrelevance': [1250, 900, 600] }];
+  const out = parseGoogleSuggest(j);
+  eq(out.length, 3, 'three suggestions');
+  eq(out[0].q, 'ai logo', 'first suggestion text');
+  eq(out[0].rel, 1250, 'first relevance');
+  eq(parseGoogleSuggest('garbage').length, 0, 'non-array → empty');
+  eq(parseGoogleSuggest([]).length, 0, 'empty array → empty');
+  eq(parseGoogleSuggest(['x', ['a']])[0].rel, 0, 'missing relevance meta → rel 0');
+});
+
+group('mergeTrending — badges, dedup, diff', () => {
+  const bundled = [{ keyword: 'ai voice over', category: 'Audio', badge: '🔥 Hot' }];
+  const live = [
+    { q: 'fiverr ai voice over', rel: 1500 }, // dup of bundled (after normalize) + rising vs prev
+    { q: 'i will edit video', rel: 800 },      // brand new (not in prev)
+  ];
+  const prev = { 'ai voice over': 1000 }; // previous relevance → live 1500 > 1000*1.1 → Rising
+  const { list, cache } = mergeTrending(bundled, live, prev);
+  const voice = list.find((i) => normalizeKw(i.keyword) === 'ai voice over');
+  const vid = list.find((i) => normalizeKw(i.keyword) === 'edit video');
+  ok(!!voice, 'bundled+live keyword merged once (deduped)');
+  eq(voice.badge, '📈 Rising', 'rising relevance upgrades curated badge');
+  ok(!!vid, 'new live keyword added');
+  eq(vid.badge, '🆕 New', 'unseen keyword flagged New');
+  eq(cache['ai voice over'], 1500, 'cache stores latest relevance for next diff');
+  ok(!('curated' in voice), 'internal curated flag stripped from output');
+  // ordering: Rising(0) before New(1)
+  ok(list.indexOf(voice) < list.indexOf(vid), 'Rising sorts before New');
+  // empties
+  eq(mergeTrending([], [], {}).list.length, 0, 'all-empty → empty list');
+  eq(mergeTrending(bundled, [], {}).list.length, 1, 'bundled-only still returns curated item');
+});
+
+group('buildMailto — encoding', () => {
+  const m = buildMailto('info@skynetjoe.com', 'GigSignal feedback — 5★', 'line1\nline2 & more');
+  ok(m.startsWith('mailto:info@skynetjoe.com?'), 'mailto target + query');
+  ok(m.includes('subject=GigSignal%20feedback'), 'subject url-encoded');
+  ok(m.includes('body=line1%0Aline2%20%26%20more'), 'body newline + ampersand encoded');
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -1,13 +1,32 @@
 // Background service worker — queue, downloads, watchdog, keepalive, auto-merge.
 
 // Pure, unit-tested logic (CSV, scoring, summary aggregation) lives in lib.js.
-importScripts('lib.js'); // provides: toCSV, csvEscape, scoreKeyword, buildSummary
+importScripts('lib.js'); // provides: toCSV, csvEscape, scoreKeyword, buildSummary, parseGoogleSuggest, mergeTrending
 
 const STATE_KEY = 'fvr_state';
 const NEXT_ALARM = 'FVR_NEXT';
 const WATCHDOG_ALARM = 'FVR_WATCHDOG';
 const KEEPALIVE_ALARM = 'FVR_KEEPALIVE';
 const OFFSCREEN_URL = 'offscreen.html';
+const TREND_CACHE_KEY = 'gs_trending_cache'; // {normKw: relevance} from last run → diff for 📈 Rising
+
+// Live trending source. Google Autocomplete works from the SW (host_permissions
+// bypasses CORS, no key). Swap SUGGEST_URL/parse to Fiverr's own suggest endpoint
+// once captured — mergeTrending() stays the same.
+const SUGGEST_URL = (q) => `https://suggestqueries.google.com/complete/search?client=chrome&hl=en&gl=us&q=${encodeURIComponent(q)}`;
+const DEFAULT_TREND_SEEDS = ['fiverr ', 'i will ', 'ai ', 'video '];
+
+async function fetchLiveSuggestions(seed) {
+  const seeds = seed ? [seed, seed + ' '] : DEFAULT_TREND_SEEDS;
+  let live = [];
+  for (const s of seeds) {
+    try {
+      const r = await fetch(SUGGEST_URL(s));
+      if (r.ok) live = live.concat(parseGoogleSuggest(await r.json()));
+    } catch (e) { /* offline / rate-limited → fall back to bundled only */ }
+  }
+  return live;
+}
 
 const DEFAULT_STATE = {
   active: false,
@@ -474,6 +493,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       if (msg.type === 'FVR_GET_STATE') {
         sendResponse(await getState());
+        return;
+      }
+
+      if (msg.type === 'FVR_TRENDING') {
+        // 1) bundled curated list (instant, offline-safe)
+        let bundled = [];
+        try {
+          const res = await fetch(chrome.runtime.getURL('trending.json'));
+          const data = await res.json();
+          bundled = Array.isArray(data.items) ? data.items : [];
+        } catch (e) { /* bundled missing → live only */ }
+        // 2) live enrichment (Google Autocomplete; swap to Fiverr suggest later)
+        const live = await fetchLiveSuggestions((msg.seed || '').trim());
+        // 3) diff vs last run for 📈 Rising / 🆕 New, persist new cache
+        const { [TREND_CACHE_KEY]: prev } = await chrome.storage.local.get(TREND_CACHE_KEY);
+        const { list, cache } = mergeTrending(bundled, live, prev || {});
+        if (Object.keys(cache).length) await chrome.storage.local.set({ [TREND_CACHE_KEY]: cache });
+        sendResponse({ ok: true, items: list, live_count: live.length });
         return;
       }
 

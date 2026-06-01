@@ -73,3 +73,14 @@ body {
   font-size: 10px;
   font-style: italic;
 }
+
+.gs-credit {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--gs-line);
+  color: var(--gs-cream-dim);
+  font-size: 10px;
+  text-align: center;
+}
+.gs-credit a { color: var(--gs-gold); text-decoration: none; }
+.gs-credit a:hover { text-decoration: underline; }

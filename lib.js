@@ -118,7 +118,76 @@
     }).sort((a, b) => b.opportunity_score - a.opportunity_score);
   }
 
-  const api = { csvEscape, toCSV, clamp01, scoreKeyword, buildSummary, SCORE_WEIGHTS, SCORE_PRICE_FULL };
+  // ── Trending keywords ──────────────────────────────────────────────────
+  // Normalize a raw suggestion into a comparable Fiverr-style keyword: lower,
+  // strip common seed/prefix noise ("fiverr ", "i will ", "best "), collapse ws.
+  function normalizeKw(q) {
+    return String(q == null ? '' : q).toLowerCase().trim()
+      .replace(/^(fiverr|i will|i'll|need a?|find a?|best|top|cheap)\s+/i, '')
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  // Parse Google Autocomplete (client=chrome) JSON → [{q, rel}].
+  // Shape: [term, [suggestions...], [descriptions?], [urls?], {meta}] — the meta
+  // object's index varies, so scan for the first plain object (robust to shape drift).
+  function parseGoogleSuggest(j) {
+    if (!Array.isArray(j) || !Array.isArray(j[1])) return [];
+    const sugg = j[1];
+    let meta = {};
+    for (let i = 2; i < j.length; i++) {
+      if (j[i] && typeof j[i] === 'object' && !Array.isArray(j[i])) { meta = j[i]; break; }
+    }
+    const rels = Array.isArray(meta['google:suggestrelevance']) ? meta['google:suggestrelevance'] : [];
+    return sugg.map((q, i) => ({ q: String(q), rel: Number(rels[i]) || 0 }));
+  }
+
+  // Merge bundled curated trending list + live suggestions, diffing against the
+  // previous run's relevance cache to flag risers/new. Pure → unit-tested.
+  // bundled: [{keyword, category, badge}]; live: [{q, rel}]; prev: {normKw: rel}
+  // → { list: [{keyword, category, badge, score}], cache: {normKw: rel} }
+  function mergeTrending(bundled, live, prev) {
+    prev = prev || {};
+    const map = new Map();
+    for (const b of (bundled || [])) {
+      const k = normalizeKw(b.keyword);
+      if (!k) continue;
+      map.set(k, { keyword: String(b.keyword).trim(), category: b.category || 'Trending', badge: b.badge || '🔥 Hot', score: 1000, curated: true });
+    }
+    const cache = {};
+    for (const it of (live || [])) {
+      const k = normalizeKw(it.q);
+      if (!k || k.length < 3) continue;
+      const rel = Number(it.rel) || 0;
+      cache[k] = rel;
+      let badge = '';
+      if (!(k in prev)) badge = '🆕 New';
+      else if (rel > prev[k] * 1.1) badge = '📈 Rising';
+      if (map.has(k)) {
+        const cur = map.get(k);
+        if (badge) cur.badge = badge;          // live signal upgrades curated badge
+        cur.score = Math.max(cur.score, rel);
+      } else {
+        map.set(k, { keyword: String(it.q).trim(), category: 'Live', badge: badge || 'Live', score: rel, curated: false });
+      }
+    }
+    const order = { '📈 Rising': 0, '🆕 New': 1, '🔥 Hot': 2 };
+    const list = Array.from(map.values())
+      .map(({ curated, ...rest }) => rest)
+      .sort((a, b) => {
+        const oa = order[a.badge] != null ? order[a.badge] : 3;
+        const ob = order[b.badge] != null ? order[b.badge] : 3;
+        if (oa !== ob) return oa - ob;
+        return b.score - a.score;
+      });
+    return { list, cache };
+  }
+
+  // ── Feedback mailto ────────────────────────────────────────────────────
+  function buildMailto(to, subject, body) {
+    return `mailto:${to}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(body || '')}`;
+  }
+
+  const api = { csvEscape, toCSV, clamp01, scoreKeyword, buildSummary, SCORE_WEIGHTS, SCORE_PRICE_FULL, normalizeKw, parseGoogleSuggest, mergeTrending, buildMailto };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof self !== 'undefined' ? self : globalThis);

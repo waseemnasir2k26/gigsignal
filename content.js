@@ -376,9 +376,15 @@
   panel.id = 'fvr-scraper-panel';
   panel.innerHTML = `
     <div class="fvr-row fvr-header" id="fvr-header">
-      <strong id="fvr-title">GigScout</strong>
+      <strong id="fvr-title">GigSignal</strong>
       <button id="fvr-close" title="Hide">×</button>
     </div>
+    <div class="fvr-tabs" id="fvr-tabs">
+      <button class="fvr-tab fvr-tab-active" data-tab="scan" type="button">🔍 Scan</button>
+      <button class="fvr-tab" data-tab="trending" type="button">🔥 Trending</button>
+      <button class="fvr-tab" data-tab="feedback" type="button">💬 Feedback</button>
+    </div>
+    <div class="fvr-pane fvr-pane-active" data-pane="scan">
     <div class="fvr-meta" id="fvr-meta">Ready.</div>
     <div class="fvr-row">
       <button id="fvr-scan">Scan now</button>
@@ -435,6 +441,34 @@
       <button id="fvr-d-resume">Resume</button>
       <button id="fvr-d-stop">Stop</button>
     </div>
+    </div><!-- /pane scan -->
+
+    <div class="fvr-pane" data-pane="trending">
+      <div class="fvr-meta" id="fvr-tr-meta">🔥 Hot freelance keywords right now.</div>
+      <div class="fvr-row" style="gap:4px;flex-wrap:nowrap">
+        <input id="fvr-tr-seed" type="text" placeholder="seed (e.g. ai, logo, video)" style="flex:1;background:#050a1f;color:#efe9da;border:1px solid #c9a14a;border-radius:4px;padding:5px;font-size:11px"/>
+        <button id="fvr-tr-refresh" type="button" style="flex:0;min-width:72px">Refresh</button>
+      </div>
+      <div id="fvr-tr-chips" class="fvr-chips"></div>
+      <div id="fvr-tr-list" class="fvr-tr-list"></div>
+    </div>
+
+    <div class="fvr-pane" data-pane="feedback">
+      <div class="fvr-meta">💬 Help shape GigSignal — your feedback goes straight to the SkynetLabs team.</div>
+      <div class="fvr-row" style="margin-bottom:4px"><label style="font-size:11px;flex:1">How's it working for you?</label></div>
+      <div id="fvr-fb-stars" class="fvr-stars" role="radiogroup" aria-label="rating">
+        <span data-star="1" role="radio" aria-label="1 star">★</span><span data-star="2" role="radio" aria-label="2 stars">★</span><span data-star="3" role="radio" aria-label="3 stars">★</span><span data-star="4" role="radio" aria-label="4 stars">★</span><span data-star="5" role="radio" aria-label="5 stars">★</span>
+      </div>
+      <textarea id="fvr-fb-text" placeholder="What works? What's missing? What would make this a must-have?" style="width:100%;height:88px;background:#050a1f;color:#efe9da;border:1px solid #c9a14a;border-radius:4px;padding:6px;font-size:11px;font-family:inherit"></textarea>
+      <div class="fvr-row"><button id="fvr-fb-send" type="button">Send feedback</button></div>
+      <div class="fvr-meta" id="fvr-fb-status" style="border:0;padding:2px 0"></div>
+      <div class="fvr-meta" style="border:0;padding:2px 0;color:#cfc8b8">Or email us directly: <a href="mailto:info@skynetjoe.com" style="color:#c9a14a">info@skynetjoe.com</a></div>
+    </div>
+
+    <div class="fvr-footer">
+      <span>GigSignal by <b>SkynetLabs</b></span>
+      <span>Built &amp; designed by <a href="https://waseemnasir.com" target="_blank" rel="noopener">waseemnasir.com</a> · <a href="https://skynetjoe.com" target="_blank" rel="noopener">skynetjoe.com</a></span>
+    </div>
   `;
   document.body.appendChild(panel);
 
@@ -443,7 +477,7 @@
     let v = '';
     try { v = chrome.runtime.getManifest().version || ''; } catch (e) {}
     const t = document.getElementById('fvr-title');
-    if (t) t.textContent = v ? `GigScout v${v}` : 'GigScout';
+    if (t) t.textContent = v ? `GigSignal v${v}` : 'GigSignal';
   })();
 
   // Drag panel by header
@@ -794,6 +828,122 @@
       setDMeta(`DETAIL — ...${cur} — done:${d} failed:${f} queue:${q} rows:${r}`);
     }
   });
+
+  // ---------------- Tabs ----------------
+  (function initTabs() {
+    const tabs = panel.querySelectorAll('.fvr-tab');
+    const panes = panel.querySelectorAll('.fvr-pane');
+    let trendingLoaded = false;
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const name = tab.getAttribute('data-tab');
+        tabs.forEach((t) => t.classList.toggle('fvr-tab-active', t === tab));
+        panes.forEach((p) => p.classList.toggle('fvr-pane-active', p.getAttribute('data-pane') === name));
+        if (name === 'trending' && !trendingLoaded) { trendingLoaded = true; loadTrending(); }
+      });
+    });
+  })();
+
+  // ---------------- Trending tab ----------------
+  // Data comes from the SW (FVR_TRENDING): bundled trending.json merged with live
+  // Google Autocomplete + 📈Rising/🆕New diff. Each item ＋-adds into the scan list.
+  let trCurrentCat = 'All';
+  let trItems = [];
+  function setTrMeta(s) { const el = document.getElementById('fvr-tr-meta'); if (el) el.textContent = s; }
+
+  async function loadTrending(seed) {
+    setTrMeta('Loading trending keywords…');
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'FVR_TRENDING', seed: seed || '' });
+      trItems = (res && res.items) || [];
+      renderTrendingChips();
+      renderTrending();
+      const live = res && res.live_count ? ` · ${res.live_count} live` : '';
+      setTrMeta(`${trItems.length} trending keywords${live}. Tap ＋ to add to your scan list.`);
+    } catch (e) {
+      setTrMeta('Could not load trending: ' + (e && e.message));
+    }
+  }
+
+  function renderTrendingChips() {
+    const host = document.getElementById('fvr-tr-chips');
+    if (!host) return;
+    const cats = ['All', ...Array.from(new Set(trItems.map((i) => i.category))).filter(Boolean)];
+    host.innerHTML = cats.map((c) =>
+      `<button class="fvr-chip${c === trCurrentCat ? ' fvr-chip-active' : ''}" data-cat="${oppEsc(c)}" type="button">${oppEsc(c)}</button>`
+    ).join('');
+    host.querySelectorAll('.fvr-chip').forEach((ch) => {
+      ch.addEventListener('click', () => { trCurrentCat = ch.getAttribute('data-cat'); renderTrendingChips(); renderTrending(); });
+    });
+  }
+
+  function renderTrending() {
+    const host = document.getElementById('fvr-tr-list');
+    if (!host) return;
+    const items = trCurrentCat === 'All' ? trItems : trItems.filter((i) => i.category === trCurrentCat);
+    if (!items.length) { host.innerHTML = '<div style="font-size:11px;opacity:.7;padding:6px 0">No trending keywords. Try Refresh with a seed (e.g. "ai").</div>'; return; }
+    host.innerHTML = items.map((it) => {
+      const badge = it.badge && it.badge !== 'Live' ? `<span class="fvr-tr-badge">${oppEsc(it.badge)}</span>` : '';
+      return `<div class="fvr-tr-item">`
+        + `<button class="fvr-tr-add" data-kw="${oppEsc(it.keyword)}" title="Add to scan list" type="button">＋</button>`
+        + `<span class="fvr-tr-kw">${oppEsc(it.keyword)}</span>`
+        + badge
+        + `<span class="fvr-tr-cat">${oppEsc(it.category)}</span>`
+        + `</div>`;
+    }).join('');
+    host.querySelectorAll('.fvr-tr-add').forEach((b) => {
+      b.addEventListener('click', () => addKeywordToScan(b.getAttribute('data-kw'), b));
+    });
+  }
+
+  // Append a trending keyword into the Scan textarea (dedup), then nudge to Scan.
+  function addKeywordToScan(kw, btn) {
+    const ta = document.getElementById('fvr-kw-input');
+    if (!ta) return;
+    const existing = parseKeywordInput(ta.value);
+    if (!existing.some((k) => k.toLowerCase() === kw.toLowerCase())) {
+      existing.push(kw);
+      ta.value = existing.join('\n');
+    }
+    if (btn) { btn.textContent = '✓'; btn.disabled = true; }
+    setQMeta(`Added "${kw}". ${existing.length} keyword(s) staged — open Scan, then "Use these keywords".`);
+  }
+
+  (function initTrendingControls() {
+    const refresh = document.getElementById('fvr-tr-refresh');
+    const seed = document.getElementById('fvr-tr-seed');
+    if (refresh) refresh.addEventListener('click', () => loadTrending(seed ? seed.value.trim() : ''));
+    if (seed) seed.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadTrending(seed.value.trim()); });
+  })();
+
+  // ---------------- Feedback tab ----------------
+  let fbRating = 0;
+  (function initFeedback() {
+    const stars = panel.querySelectorAll('#fvr-fb-stars span');
+    stars.forEach((star) => {
+      star.addEventListener('click', () => {
+        fbRating = parseInt(star.getAttribute('data-star'), 10) || 0;
+        stars.forEach((s) => s.classList.toggle('fvr-star-on', (parseInt(s.getAttribute('data-star'), 10) || 0) <= fbRating));
+      });
+    });
+    const send = document.getElementById('fvr-fb-send');
+    if (send) send.addEventListener('click', () => {
+      const text = (document.getElementById('fvr-fb-text') || {}).value || '';
+      const status = document.getElementById('fvr-fb-status');
+      if (!fbRating && !text.trim()) { if (status) status.textContent = 'Add a rating or a note first.'; return; }
+      let v = ''; try { v = chrome.runtime.getManifest().version || ''; } catch (e) {}
+      const subject = `GigSignal feedback${fbRating ? ' — ' + fbRating + '★' : ''}`;
+      const body = `Rating: ${fbRating ? fbRating + '/5' : '(none)'}\n\n${text.trim()}\n\n— sent from GigSignal v${v}`;
+      window.open(buildMailtoLocal('info@skynetjoe.com', subject, body), '_blank');
+      if (status) status.textContent = 'Opening your email app… thank you! 🙏';
+    });
+  })();
+
+  // Tiny mailto builder — lib.js (with buildMailto) loads only in the SW, so the
+  // content script mirrors the same pure one-liner here.
+  function buildMailtoLocal(to, subject, body) {
+    return `mailto:${to}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(body || '')}`;
+  }
 
   // Kick off auto-run after extra hydration delay (was 600ms, bump to 2000ms)
   setTimeout(autoRun, 2000);

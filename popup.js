@@ -1,4 +1,4 @@
-// popup.js — GigScout toolbar popup onboarding.
+// popup.js — GigSignal toolbar popup onboarding.
 // Minimal front door: opens a Fiverr gig search in a new tab where the
 // content-script panel (the workhorse) takes over. No scraping/deep logic here.
 
