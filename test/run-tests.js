@@ -1,6 +1,6 @@
 // Zero-dependency unit tests for the pure logic in lib.js.
 // Run: `node test/run-tests.js`  (exit 0 = pass, 1 = fail)
-const { toCSV, csvEscape, scoreKeyword, buildSummary, normalizeKw, parseGoogleSuggest, mergeTrending, buildMailto } = require('../lib.js');
+const { toCSV, csvEscape, scoreKeyword, buildSummary, normalizeKw, parseGoogleSuggest, mergeTrending, buildMailto, beatablePct, estMarketUsd, demandLabel, buildVerdict, applyDeltas, historySnapshot } = require('../lib.js');
 
 let pass = 0, fail = 0;
 function ok(cond, msg) { if (cond) { pass++; } else { fail++; console.error('  ✗ ' + msg); } }
@@ -132,6 +132,48 @@ group('buildMailto — encoding', () => {
   ok(m.startsWith('mailto:info@skynetjoe.com?'), 'mailto target + query');
   ok(m.includes('subject=GigSignal%20feedback'), 'subject url-encoded');
   ok(m.includes('body=line1%0Aline2%20%26%20more'), 'body newline + ampersand encoded');
+});
+
+group('opportunity signals — beatable / market / demand / verdict', () => {
+  eq(beatablePct(bucket({ gig_count: 40, new_seller: 20, level_1: 12 })), 80, '(new+L1)/n as %');
+  eq(beatablePct(bucket({ gig_count: 0 })), 0, 'no gigs → 0 (no div-by-zero)');
+  eq(estMarketUsd(1000, 50), 50000, 'market = reviews × price');
+  eq(estMarketUsd(1000, ''), 0, "non-number price → 0");
+  eq(demandLabel(3000), 'High demand', '>=2000 high');
+  eq(demandLabel(800), 'Moderate demand', '>=500 moderate');
+  eq(demandLabel(100), 'Thin / unproven', '<500 thin');
+  const strong = buildVerdict({ opportunity_score: 75, beatable_pct: 50, total_reviews: 3000 });
+  ok(strong.startsWith('Strong entry'), 'high score → Strong entry verdict');
+  ok(strong.includes('beatable field') && strong.includes('strong demand'), 'verdict weaves field + demand');
+  const skip = buildVerdict({ opportunity_score: 20, beatable_pct: 5, total_reviews: 50 });
+  ok(skip.startsWith('Skip'), 'low score → Skip verdict');
+});
+
+group('buildSummary — new signal columns', () => {
+  const rows = [
+    { keyword: 'k', price_usd: '100', level: 'New Seller', is_promoted: 0, reviews: '1,000' },
+    { keyword: 'k', price_usd: '100', level: 'Level 1', is_promoted: 0, reviews: '1,000' },
+  ];
+  const r = buildSummary(rows)[0];
+  eq(r.total_reviews, 2000, 'reviews summed across gigs');
+  eq(r.beatable_pct, 100, 'both new/L1 → 100% beatable');
+  eq(r.est_market_usd, 200000, 'market = 2000 reviews × $100 median');
+  eq(r.demand_label, 'High demand', 'demand label derived');
+  ok(typeof r.verdict === 'string' && r.verdict.length > 0, 'verdict string present');
+});
+
+group('applyDeltas / historySnapshot — velocity', () => {
+  const summary = [{ keyword: 'k', total_reviews: 1500, gig_count: 30, opportunity_score: 60 }];
+  const cold = applyDeltas(summary, {});
+  eq(cold[0].velocity, '', 'no history → no velocity (honest)');
+  eq(cold[0].reviews_delta, null, 'no history → null delta');
+  const hot = applyDeltas(summary, { k: { total_reviews: 1000, gig_count: 32 } });
+  eq(hot[0].reviews_delta, 500, 'reviews delta computed');
+  eq(hot[0].gigs_delta, -2, 'gigs delta computed');
+  eq(hot[0].velocity, '📈 Heating up', 'demand up + supply down → heating up');
+  const snap = historySnapshot(summary);
+  eq(snap.k.total_reviews, 1500, 'snapshot stores reviews');
+  eq(snap.k.gig_count, 30, 'snapshot stores gig_count');
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

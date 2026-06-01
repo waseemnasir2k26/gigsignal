@@ -1,7 +1,7 @@
 // Background service worker — queue, downloads, watchdog, keepalive, auto-merge.
 
 // Pure, unit-tested logic (CSV, scoring, summary aggregation) lives in lib.js.
-importScripts('lib.js'); // provides: toCSV, csvEscape, scoreKeyword, buildSummary, parseGoogleSuggest, mergeTrending
+importScripts('lib.js'); // provides: toCSV, csvEscape, scoreKeyword, buildSummary, parseGoogleSuggest, mergeTrending, applyDeltas, historySnapshot
 
 const STATE_KEY = 'fvr_state';
 const NEXT_ALARM = 'FVR_NEXT';
@@ -9,6 +9,7 @@ const WATCHDOG_ALARM = 'FVR_WATCHDOG';
 const KEEPALIVE_ALARM = 'FVR_KEEPALIVE';
 const OFFSCREEN_URL = 'offscreen.html';
 const TREND_CACHE_KEY = 'gs_trending_cache'; // {normKw: relevance} from last run → diff for 📈 Rising
+const KW_HISTORY_KEY = 'gs_kw_history';       // {keyword:{total_reviews,gig_count}} → demand-velocity diff
 
 // Live trending source. Google Autocomplete works from the SW (host_permissions
 // bypasses CORS, no key). Swap SUGGEST_URL/parse to Fiverr's own suggest endpoint
@@ -186,15 +187,26 @@ async function finalizeRun() {
   const { date, time } = stamp();
   await downloadCSV(`fiverr-scrape/${date}/_ALL-${time}.csv`, s.allRows);
   // scored, best-first per-keyword summary (pure logic in lib.js → unit-tested)
-  const summary = buildSummary(s.allRows);
+  let summary = buildSummary(s.allRows);
+  // demand-velocity: diff vs last run's snapshot, then persist this run's snapshot
+  const { [KW_HISTORY_KEY]: hist } = await chrome.storage.local.get(KW_HISTORY_KEY);
+  summary = applyDeltas(summary, hist || {});
+  await chrome.storage.local.set({ [KW_HISTORY_KEY]: historySnapshot(summary) });
   await downloadCSV(`fiverr-scrape/${date}/_SUMMARY-${time}.csv`, summary);
   const topOpps = summary.slice(0, 15).map((r) => ({
     keyword: r.keyword,
     opportunity_score: r.opportunity_score,
     opportunity_label: r.opportunity_label,
+    verdict: r.verdict,
     score_reasons: r.score_reasons,
     gig_count: r.gig_count,
+    beatable_pct: r.beatable_pct,
+    total_reviews: r.total_reviews,
+    demand_label: r.demand_label,
+    est_market_usd: r.est_market_usd,
     median_price_usd: r.median_price_usd,
+    velocity: r.velocity,
+    reviews_delta: r.reviews_delta,
   }));
   await setState({ active: false, current: null });
   notifyDone(topOpps);

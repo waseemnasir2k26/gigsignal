@@ -61,13 +61,72 @@
     return { opportunity_score: score, opportunity_label: label, score_reasons: reasons.join('; ') };
   }
 
+  // ── Opportunity signals (derived, plain-English) ───────────────────────
+  // % of page-1 sellers that are new/Level-1 = how beatable the field is.
+  function beatablePct(b) {
+    const n = b.gig_count || 0;
+    if (!n) return 0;
+    return Math.round(((b.new_seller || 0) + (b.level_1 || 0)) / n * 100);
+  }
+  // Review-weighted market-size proxy (NOT monthly revenue — total reviews are a
+  // lifetime order proxy; labelled as a rough proxy in the UI per no-fake-claims).
+  function estMarketUsd(totalReviews, price) {
+    const p = Number(price) || 0;
+    const r = Number(totalReviews) || 0;
+    return Math.round(r * p);
+  }
+  function demandLabel(totalReviews) {
+    const r = Number(totalReviews) || 0;
+    if (r >= 2000) return 'High demand';
+    if (r >= 500) return 'Moderate demand';
+    return 'Thin / unproven';
+  }
+  // Plain-English one-liner from the composite score + field + demand.
+  function buildVerdict(r) {
+    const demand = r.total_reviews >= 2000 ? 'strong demand'
+      : r.total_reviews >= 500 ? 'moderate demand' : 'thin/unproven demand';
+    const field = r.beatable_pct >= 40 ? 'beatable field'
+      : r.beatable_pct >= 20 ? 'mixed field' : 'tough field (strong incumbents)';
+    let lead;
+    if (r.opportunity_score >= 70) lead = 'Strong entry';
+    else if (r.opportunity_score >= 55) lead = 'Worth a shot';
+    else if (r.opportunity_score >= 40) lead = 'Contested';
+    else lead = 'Skip — saturated';
+    return `${lead} — ${field}, ${demand}.`;
+  }
+
+  // Demand-velocity: diff this run's summary vs the previous run's snapshot.
+  // prev: {keyword: {total_reviews, gig_count}} → adds delta fields + a velocity
+  // badge. No history → deltas null (honest: velocity needs ≥2 runs). Pure.
+  function applyDeltas(summary, prev) {
+    prev = prev || {};
+    return (summary || []).map((r) => {
+      const p = prev[r.keyword];
+      if (!p) return { ...r, reviews_delta: null, gigs_delta: null, velocity: '' };
+      const reviews_delta = r.total_reviews - (p.total_reviews || 0);
+      const gigs_delta = r.gig_count - (p.gig_count || 0);
+      // demand rising faster than supply = the sweet spot
+      let velocity = '';
+      if (reviews_delta > 0 && gigs_delta <= 0) velocity = '📈 Heating up';
+      else if (reviews_delta > 0) velocity = '↗ Growing';
+      else if (reviews_delta < 0) velocity = '↘ Cooling';
+      return { ...r, reviews_delta, gigs_delta, velocity };
+    });
+  }
+  // Build the {keyword:{total_reviews,gig_count}} snapshot to persist for next run.
+  function historySnapshot(summary) {
+    const out = {};
+    for (const r of (summary || [])) out[r.keyword] = { total_reviews: r.total_reviews, gig_count: r.gig_count };
+    return out;
+  }
+
   // ── Per-keyword summary aggregation ────────────────────────────────────
   // Pure: allRows (raw SERP gig rows) -> scored, best-first summary array.
   function buildSummary(allRows) {
     const byKw = {};
     for (const r of allRows) {
       const k = r.keyword || 'unknown';
-      if (!byKw[k]) byKw[k] = { keyword: k, gig_count: 0, prices: [], levels: {}, top_rated: 0, level_2: 0, level_1: 0, new_seller: 0, pro: 0, promoted: 0, top_seller: '', top_seller_url: '', top_seller_reviews: 0 };
+      if (!byKw[k]) byKw[k] = { keyword: k, gig_count: 0, prices: [], levels: {}, top_rated: 0, level_2: 0, level_1: 0, new_seller: 0, pro: 0, promoted: 0, top_seller: '', top_seller_url: '', top_seller_reviews: 0, total_reviews: 0 };
       const bucket = byKw[k];
       bucket.gig_count++;
       const p = parseFloat(r.price_usd);
@@ -80,6 +139,7 @@
       if (lvl.includes('pro')) bucket.pro++;
       if (r.is_promoted == 1 || r.is_promoted === '1') bucket.promoted++;
       const rev = parseInt(String(r.reviews).replace(/[^\d]/g, ''), 10) || 0;
+      bucket.total_reviews += rev;
       if (rev > bucket.top_seller_reviews) {
         bucket.top_seller_reviews = rev;
         bucket.top_seller = r.seller_name || r.seller_handle || '';
@@ -94,14 +154,21 @@
       const max = prices.length ? prices[prices.length - 1] : '';
       const organic = b.gig_count - b.promoted;
       const sc = scoreKeyword(b, med);
-      return {
+      const beatable = beatablePct(b);
+      const priceForMarket = (typeof med === 'number' && med) ? med : (typeof avg === 'number' && avg) ? avg : 0;
+      const row = {
         keyword: b.keyword,
         opportunity_score: sc.opportunity_score,
         opportunity_label: sc.opportunity_label,
+        verdict: '',
         score_reasons: sc.score_reasons,
         gig_count: b.gig_count,
         organic_count: organic,
         promoted_count: b.promoted,
+        beatable_pct: beatable,
+        total_reviews: b.total_reviews,
+        demand_label: demandLabel(b.total_reviews),
+        est_market_usd: estMarketUsd(b.total_reviews, priceForMarket),
         avg_price_usd: avg,
         median_price_usd: med,
         min_price_usd: min,
@@ -115,6 +182,8 @@
         top_seller_reviews: b.top_seller_reviews,
         top_seller_url: b.top_seller_url
       };
+      row.verdict = buildVerdict(row);
+      return row;
     }).sort((a, b) => b.opportunity_score - a.opportunity_score);
   }
 
@@ -187,7 +256,7 @@
     return `mailto:${to}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(body || '')}`;
   }
 
-  const api = { csvEscape, toCSV, clamp01, scoreKeyword, buildSummary, SCORE_WEIGHTS, SCORE_PRICE_FULL, normalizeKw, parseGoogleSuggest, mergeTrending, buildMailto };
+  const api = { csvEscape, toCSV, clamp01, scoreKeyword, buildSummary, SCORE_WEIGHTS, SCORE_PRICE_FULL, normalizeKw, parseGoogleSuggest, mergeTrending, buildMailto, beatablePct, estMarketUsd, demandLabel, buildVerdict, applyDeltas, historySnapshot };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof self !== 'undefined' ? self : globalThis);

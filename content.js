@@ -755,14 +755,16 @@
   }
   // In-extension ranked opportunity report — renders the scored top keywords
   // straight into the panel so the user never has to open a spreadsheet.
+  let lastOpps = [];
   function renderOpps(opps) {
     const host = document.getElementById('fvr-q-meta');
     if (!host || !host.parentNode) return;
+    lastOpps = opps || [];
     let box = document.getElementById('fvr-opps');
     if (!box) {
       box = document.createElement('div');
       box.id = 'fvr-opps';
-      box.style.cssText = 'margin-top:8px;max-height:260px;overflow:auto;border-top:1px solid rgba(201,161,74,0.4);padding-top:6px;';
+      box.style.cssText = 'margin-top:8px;max-height:320px;overflow:auto;border-top:1px solid rgba(201,161,74,0.4);padding-top:6px;';
       host.parentNode.insertBefore(box, host.nextSibling);
     }
     if (!opps || !opps.length) { box.innerHTML = '<div style="font-size:11px;opacity:.7">No ranked opportunities (run produced no keyword summary).</div>'; return; }
@@ -770,15 +772,41 @@
     const rows = opps.map((o, i) => {
       const c = colors[o.opportunity_label] || '#c9a14a';
       const price = o.median_price_usd ? '$' + o.median_price_usd : '—';
-      return '<div style="display:grid;grid-template-columns:16px 32px 1fr;gap:6px;align-items:start;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:11px;line-height:1.35;">'
+      const mkt = o.est_market_usd ? '~$' + Number(o.est_market_usd).toLocaleString() + ' mkt*' : '';
+      const vel = o.velocity ? ' · <span style="color:#3fa34d;">' + oppEsc(o.velocity) + '</span>' : '';
+      const verdict = o.verdict ? '<br><span style="font-style:italic;">' + oppEsc(o.verdict) + '</span>' : '';
+      const beat = o.beatable_pct != null ? o.beatable_pct + '% beatable · ' : '';
+      const demand = o.demand_label ? oppEsc(o.demand_label) + (mkt ? ' · ' + mkt : '') : mkt;
+      return '<div style="display:grid;grid-template-columns:16px 32px 1fr;gap:6px;align-items:start;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:11px;line-height:1.4;">'
         + '<span style="opacity:.55;">' + (i + 1) + '</span>'
         + '<span style="background:' + c + ';color:#0e1a3a;font-weight:700;text-align:center;border-radius:3px;padding:2px 0;height:fit-content;">' + o.opportunity_score + '</span>'
-        + '<span><b>' + oppEsc(o.keyword) + '</b> <span style="color:' + c + ';">· ' + oppEsc(o.opportunity_label) + '</span>'
-        + '<br><span style="opacity:.6;">' + (o.gig_count || 0) + ' gigs · median ' + price + '</span>'
-        + '<br><span style="opacity:.7;font-style:italic;">' + oppEsc(o.score_reasons) + '</span></span>'
+        + '<span><b>' + oppEsc(o.keyword) + '</b> <span style="color:' + c + ';">· ' + oppEsc(o.opportunity_label) + '</span>' + vel
+        + verdict
+        + '<br><span style="opacity:.65;">' + (o.gig_count || 0) + ' gigs · ' + beat + 'median ' + price + '</span>'
+        + (demand ? '<br><span style="opacity:.65;">' + demand + '</span>' : '')
+        + '</span>'
         + '</div>';
     }).join('');
-    box.innerHTML = '<div style="font-size:11px;font-weight:700;color:#c9a14a;margin-bottom:4px;letter-spacing:.04em;">TOP OPPORTUNITIES — best first</div>' + rows;
+    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">'
+      + '<span style="font-size:11px;font-weight:700;color:#c9a14a;letter-spacing:.04em;">TOP OPPORTUNITIES — best first</span>'
+      + '<button id="fvr-opps-export" type="button" style="flex:0;min-width:0;padding:3px 8px;font-size:10px;">⬇ CSV</button>'
+      + '</div>' + rows
+      + '<div style="font-size:9px;opacity:.5;margin-top:4px;">*market = total reviews × median price — rough lifetime proxy, not monthly revenue.</div>';
+    const exp = document.getElementById('fvr-opps-export');
+    if (exp) exp.addEventListener('click', exportOpps);
+  }
+
+  // One-click export of the ranked opportunity report (BOM + CSV blob download).
+  function exportOpps() {
+    if (!lastOpps.length) return;
+    const slug = (lastKeyword || 'report').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase();
+    const stamp = new Date().toISOString().slice(0, 10);
+    const blob = new Blob(['﻿' + toCSV(lastOpps)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `gigsignal-opportunities-${slug || 'report'}-${stamp}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   chrome.runtime.onMessage.addListener((msg) => {

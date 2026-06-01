@@ -24,6 +24,16 @@ BRAND NAME (LOCKED 2026-06-01): **GigSignal by SkynetLabs** — vetted clean acr
 - lib.js: +`normalizeKw`, `parseGoogleSuggest`, `mergeTrending`, `buildMailto` (pure). Tests: 33 → **55 green** (`npm test`). All JS `node --check` clean; all JSON valid.
 - ⛔ STILL PENDING USER: (a) live selector check (AUDIT §5) — unchanged; (b) **Fiverr endpoint capture** (HAR / Copy-as-cURL of suggest + search-results JSON, tokens redacted) → swap live trending source to Fiverr's own + optionally replace DOM scrape with structured JSON.
 
+## 2026-06-01 session (cont.) — 5 competitor-gap features (v4.2.0)
+Closed the market-gap backlog surfaced by competitor research. All in the ranked report + _SUMMARY.csv:
+- **Beatable %** — (new+L1)/gig_count = how attackable the field is.
+- **Demand** — total reviews summed across page = order/demand proxy → High/Moderate/Thin label.
+- **Market-size proxy** — total_reviews × median price (labelled rough lifetime proxy, NOT monthly — no-fake-claims).
+- **Plain-English verdict** — "Strong entry — beatable field, strong demand." per keyword.
+- **Demand-velocity** — `applyDeltas` diffs this run vs `gs_kw_history` snapshot → 📈 Heating up / ↗ Growing / ↘ Cooling. Honest: blank until ≥2 runs exist.
+- **One-click ⬇ CSV export** of the ranked report straight from the panel.
+- lib.js +beatablePct/estMarketUsd/demandLabel/buildVerdict/applyDeltas/historySnapshot (pure). Tests 55 → **77 green**.
+
 ## Decisions log
 - 2026-05-31: Repo was NOT a git repo → `git init` + baseline commit `e220228` (engine as-is + handoff docs).
 - 2026-05-31: AUDIT.md produced — 18 issues catalogued, 4 P0 / 7 P1 / rest P2; mapped to phases.
