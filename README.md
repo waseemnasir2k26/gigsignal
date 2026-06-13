@@ -1,108 +1,138 @@
-# Fiverr SERP Scraper v3 — Auto Queue + Auto-Merge
+# GigSignal — Freelance Gig Opportunity Finder
 
-Chrome MV3 extension. Loads premium-tier keyword bank, navigates Fiverr SERP keyword-by-keyword (multi-page optional) with human-like throttling, scrolls each page, saves per-keyword CSV + auto-merged `_ALL.csv` + `_SUMMARY.csv` to Downloads.
+**Chrome MV3 extension by [SkynetLabs](https://skynetjoe.com).** Research freelance-marketplace gigs in your own browser, watch trending keywords, and score low-competition openings for your next offer — all on your machine. No server, no account, no data leaves your computer.
 
-## What's new in v3 (2026-05-21)
+> **What it does:** you give it a list of keywords, it walks a single Fiverr search tab keyword-by-keyword with human-like pacing, reads each results page, and produces a ranked, in-panel **opportunity report** plus merged CSVs in your Downloads folder. Optional Phase-2 deep-scrape pulls full gig detail (packages, seller profile, reviews, FAQ).
 
-**Critical fixes from v2 audit:**
-- **Offscreen blob URL** — MV3-compliant CSV download (data: URL was blocked)
-- **Watchdog** — 60s timeout per page, auto-retry up to 2x w/ longer delay, then fail
-- **Keepalive heartbeat** — 30s alarm keeps service worker alive during long delays
-- **Tab-close detection** — auto-pauses if user closes scraper tab
-- **Bot fingerprint mask** — `navigator.webdriver`, plugins, languages spoofed in MAIN world
-- **PerimeterX + rate-limit detection** — beyond Cloudflare-only check
-- **Hydration settle** — bumped 600ms → 2000ms for Fiverr's React SPA
-- **Retry-if-empty** — scan twice w/ extra settle if first scrape returns 0
-- **Randomized scroll** — variable steps, mid-scroll backtrack, long reading pauses, mousemove sim
-- **UTF-8 BOM** — Excel opens €/£/non-ASCII cleanly
-- **Locale + currency pin** — `&locale=en-US&currency=USD` for consistent data
+---
 
-**New features:**
-- **Multi-page** — configurable 1-10 pages per keyword (3x sample size)
-- **Auto-merge** — `_ALL-<HHMM>.csv` (every gig) + `_SUMMARY-<HHMM>.csv` (per-kw stats)
-- **Sponsored detection** — `is_promoted` column flags ads
-- **More columns** — `is_pro`, `delivery_days`, `page`
-- **Storage-driven UI** — replaced 3s polling w/ event-driven updates
-- **Draggable panel** — drag by header
-- **Updated level badges** — adds Top Rated Plus, Seller Plus, Pro Verified
+## Highlights
 
-## Install
+- **Bring your own keywords** — paste one-per-line or comma-separated, or load a sample bank. Lists persist across sessions.
+- **Opportunity scoring** — each keyword gets a 0-100 score plus a plain-English label (Strong opening to Saturated), with explainable reasons (crowding, beatable field, price health, ad pressure).
+- **In-panel ranked report** — best opportunities first, right in the page. One-click CSV export. No spreadsheet required to see value.
+- **Demand signals** — beatable %, demand label, rough market-size proxy, and run-over-run velocity (heating up / cooling) once you have two or more runs.
+- **Trending tab** — curated plus live Google-Autocomplete keyword ideas with New / Rising badges; tap + to add to your scan list.
+- **Hands-off auto-queue** — randomized inter-keyword delay, watchdog plus auto-retry, service-worker keepalive, tab-close auto-pause. Start it and walk away.
+- **Bot-wall aware** — detects Cloudflare / PerimeterX / rate-limit pages and auto-pauses so you can solve and resume.
+- **Phase-2 detail scrape** — feed gig URLs (or load them from the last run) to pull packages, seller profile, reviews plus star breakdown, description, FAQ, tags, gallery.
 
-1. `chrome://extensions` → Developer mode ON
-2. Load unpacked → pick `Desktop\GITHUB\fiverr-scraper-ext-2026-05-21\`
-3. If reloading from v2: click reload icon on extension card → reload Fiverr tab
+---
 
-## Run auto-queue
+## Install (load unpacked)
 
-1. Open `fiverr.com/search/gigs?query=test`
-2. Panel bottom-right (drag to move)
-3. **Load keywords** → confirms count
-4. Tweak: delay min/max, pages per keyword
-5. **Start** → walk away
-6. CSVs land in `Downloads/fiverr-scrape/<DATE>/`
-   - `<slug>-<HHMM>.csv` per keyword
-   - `_ALL-<HHMM>.csv` merged
-   - `_SUMMARY-<HHMM>.csv` per-kw stats
+1. Open `chrome://extensions`
+2. Toggle **Developer mode** ON (top-right)
+3. **Load unpacked** and select this folder
+4. Pin the GigSignal icon, then click it and choose **Open Fiverr search & start**
 
-ETA: 63 keywords × 1 page × 35s avg = ~37 min hands-off.
-63 keywords × 3 pages × 35s = ~110 min for 3x data.
+Updating? Click the reload icon on the extension card, then reload your Fiverr tab.
 
-## CSV columns
+---
 
-**Per-keyword + `_ALL.csv`:**
+## Use it
+
+1. Open a Fiverr search page (the toolbar popup does this for you). The **GigSignal** panel docks bottom-right (drag the header to move it).
+2. **Scan** tab, type your keywords in the box, click **Use these keywords** (or **Load sample keywords** to start from a template).
+3. Set **delay min/max** and **pages per keyword**, then **Start**.
+4. Walk away. The panel shows live progress; when done it renders the **Top Opportunities** report inline.
+5. Files land in `Downloads/fiverr-scrape/<DATE>/`:
+   - `_ALL-<HHMM>.csv` — every gig row scraped
+   - `_SUMMARY-<HHMM>.csv` — scored, best-first per-keyword report
+   - `_ALL-CHECKPOINT.csv` — crash-safety snapshot every 20 keywords
+
+**Tip:** if Chrome's "Ask where to save each file before downloading" is ON (`chrome://settings/downloads`), turn it off for a true walk-away run.
+
+ETA is roughly keywords x pages x 35s. 44 keywords x 1 page is about 35 min.
+
+---
+
+## Output columns
+
+**`_ALL.csv` (per gig):**
 `rank, keyword, page, title, seller_name, seller_handle, level, is_pro, is_promoted, rating, reviews, price_usd, price_raw, delivery_days, gig_url, image, scraped_at`
 
-**`_SUMMARY.csv`:**
-`keyword, gig_count, organic_count, promoted_count, avg_price_usd, median_price_usd, min_price_usd, max_price_usd, top_rated_count, pro_count, level_2_count, level_1_count, new_seller_count, top_seller, top_seller_reviews, top_seller_url`
+**`_SUMMARY.csv` (per keyword, scored):**
+`keyword, opportunity_score, opportunity_label, verdict, score_reasons, gig_count, organic_count, promoted_count, beatable_pct, total_reviews, demand_label, est_market_usd, avg/median/min/max_price_usd, top_rated_count, pro_count, level_2_count, level_1_count, new_seller_count, top_seller, top_seller_reviews, top_seller_url`
 
-Sorted ascending by (top_rated + pro) — blue-ocean candidates float to top.
+> market = total reviews x median price — a rough lifetime-order proxy, **not** monthly revenue. Labelled as such in-product.
 
-## Anti-bot stack
+---
 
-- Random 22-48s inter-keyword delay (configurable)
-- 1.8-2.6s hydration settle after navigation
-- Randomized scroll (6-10 steps, mid-scroll backtrack, 2.2-4.8s reading pause)
-- Mousemove event sim
-- `navigator.webdriver=false`, plugins+languages spoof
-- Single tab reuse, no parallel
-- Cloudflare + PerimeterX + rate-limit detection → auto-pause
+## How the score works
 
-If still blocked: panel shows reason. Solve manually → **Resume**.
+A composite 0-100 of four SERP-level signals (weights in `lib.js`):
 
-## Pause / Resume / Stop
+| Signal | Weight | Reads |
+|---|---|---|
+| Competition | 0.40 | fewer Top-Rated / Pro / Level-2 incumbents = better |
+| Beatability | 0.25 | more New / Level-1 sellers on page 1 = more beatable |
+| Price health | 0.20 | healthier median price = more room |
+| Ad pressure | 0.15 | fewer promoted gigs = less paid competition |
 
-- **Pause** — finishes current scrape, halts queue
-- **Resume** — continues from next queued
-- **Stop** — flushes current keyword's accumulated rows → CSV, clears queue, then finalizes (won't build `_ALL.csv` mid-run unless queue exhausted naturally)
+All four come from per-keyword aggregates (not fragile per-card fields), so the score survives Fiverr DOM churn.
 
-## Watchdog behavior
+---
 
-Every page load triggers 60s watchdog. If no result by then:
-- Retry 1: requeue same kw/page w/ 1.5-1.8x delay
-- Retry 2: same
-- After 2 retries: mark failed, move on
+## Controls
+
+- **Pause** — halts the queue after the current page
+- **Resume** — continues from the next queued keyword
+- **Stop** — finalizes immediately: flushes accumulated rows, builds `_ALL` plus `_SUMMARY`, then stops
+
+A 60s watchdog guards every page load: no result triggers a requeue with a longer delay (up to 2 retries), then marks failed and moves on.
+
+---
+
+## Files
+
+| File | Role |
+|---|---|
+| `manifest.json` | MV3 config (v4.2.0) |
+| `background.js` | Service worker: queue state machine, alarms, watchdog, keepalive, offscreen-blob download, auto-merge, trending fetch, detail mode |
+| `content.js` | SERP scraper plus floating panel UI (Scan / Trending / Feedback tabs) plus auto-run plus bot-wall detection |
+| `detail.js` | Phase-2 gig-detail deep scraper |
+| `lib.js` | Pure, dependency-free logic (CSV, scoring, summary, trending merge) — unit-tested |
+| `inject-main.js` | MAIN-world fingerprint normalization (`document_start`) |
+| `offscreen.html` / `offscreen.js` | CSV string to blob URL (MV3 SW cannot `createObjectURL`) |
+| `popup.html` / `popup.js` | Toolbar onboarding |
+| `panel.css` / `popup.css` / `tokens.css` | Navy plus gold brand styling |
+| `keywords.json` | Editable sample keyword bank |
+| `test/run-tests.js` | 77 unit tests over `lib.js` |
+
+---
+
+## Develop
+
+```bash
+npm test       # run the 77-test suite over lib.js (no deps)
+npm run icons  # regenerate PNG icons from icon.svg
+```
+
+`lib.js` holds all pure logic and is the only thing under test — keep new scoring/parse logic there (no `chrome.*` / DOM) so it stays testable.
+
+---
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| Panel doesn't appear | Reload tab; verify ext enabled |
-| Scan returns 0 gigs | Wait 2-3s more; if persistent, paste SERP HTML — DOM rotated |
-| Cloudflare/PerimeterX blocks | Solve manually → Resume. Bump delay 45-90s |
-| CSVs not downloading | Check `chrome://settings/downloads` — disable "Ask where to save" |
-| Auto-queue stops mid-way | sw slept past keepalive. Reload tab, Resume |
-| `_ALL.csv` missing | Run must complete naturally (queue empty). Stop button skips merge |
+| Panel doesn't appear | Reload the Fiverr tab; confirm the extension is enabled |
+| Scan returns 0 gigs | Wait a few seconds and retry; if persistent, Fiverr's DOM rotated — open an issue with the page HTML |
+| Cloudflare / PerimeterX block | Solve it manually, then **Resume**. Bump delay to 45-90s |
+| CSVs not downloading | Disable "Ask where to save each file" in Chrome download settings |
+| Auto-queue stalls | Service worker slept past keepalive — reload the tab and **Resume** |
 
-## Files
+---
 
-- `manifest.json` — MV3 v3.0.0
-- `background.js` — sw: queue, watchdog, keepalive, offscreen download, auto-merge
-- `content.js` — SERP scraper + UI + auto-run handler
-- `inject-main.js` — MAIN-world bot fingerprint mask (runs document_start)
-- `offscreen.html` + `offscreen.js` — blob URL converter for CSV downloads
-- `panel.css` — navy/gold styling
-- `keywords.json` — 63 premium-tier candidates + pages_per_keyword config
+## Responsible use
 
-## Edit keywords
+GigSignal runs entirely in your own logged-in browser at human pace, on a single tab. It does not ship your data anywhere. Respect Fiverr's Terms of Service and use conservative delays — aggressive automated access against any marketplace can put your account at risk. You are responsible for how you use it.
 
-Open `keywords.json`. Edit `keywords` array. Set `pages_per_keyword` (1-10) for sample depth. Reload at `chrome://extensions` → reload Fiverr tab → **Load keywords**.
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+Built & designed by [waseemnasir.com](https://waseemnasir.com) and [skynetjoe.com](https://skynetjoe.com)
