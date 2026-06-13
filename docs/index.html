@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GigSignal — Install Guide</title>
+    <meta
+      name="description"
+      content="Install GigSignal, the local Chrome extension that finds low-competition freelance gig opportunities. 60-second setup, no coding."
+    />
+    <style>
+      :root {
+        --navy: #0e1a3a;
+        --navy2: #050a1f;
+        --gold: #c9a14a;
+        --cream: #efe9da;
+        --green: #2ea34d;
+        --line: rgba(201, 161, 74, 0.28);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+        background:
+          radial-gradient(1200px 600px at 50% -10%, #16245060, transparent),
+          var(--navy2);
+        color: var(--cream);
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--gold);
+      }
+      .wrap {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 48px 22px 80px;
+      }
+      header {
+        text-align: center;
+        margin-bottom: 40px;
+      }
+      .logo {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: var(--navy);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 18px;
+      }
+      .logo img {
+        width: 48px;
+        height: 48px;
+      }
+      h1 {
+        font-size: 2.1rem;
+        margin: 0.2em 0 0.1em;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: #cfc8b8;
+        font-size: 1.05rem;
+        max-width: 620px;
+        margin: 0 auto;
+      }
+      .pill {
+        display: inline-block;
+        margin-top: 14px;
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--gold);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 5px 12px;
+      }
+      .cta {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        justify-content: center;
+        margin: 30px 0 6px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        font-weight: 700;
+        font-size: 1rem;
+        text-decoration: none;
+        padding: 15px 26px;
+        border-radius: 12px;
+        transition:
+          transform 0.12s ease,
+          box-shadow 0.12s ease;
+      }
+      .btn:hover {
+        transform: translateY(-2px);
+      }
+      .btn-primary {
+        background: var(--green);
+        color: #fff;
+        box-shadow: 0 8px 26px #2ea34d44;
+      }
+      .btn-ghost {
+        background: transparent;
+        color: var(--cream);
+        border: 1px solid var(--line);
+      }
+      .note {
+        text-align: center;
+        color: #9aa0b0;
+        font-size: 0.84rem;
+        margin-top: 8px;
+      }
+      .steps {
+        margin: 46px 0;
+      }
+      .step {
+        display: grid;
+        grid-template-columns: 46px 1fr;
+        gap: 18px;
+        align-items: start;
+        background: #0f1b3d80;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px 20px;
+        margin-bottom: 14px;
+      }
+      .num {
+        width: 46px;
+        height: 46px;
+        border-radius: 11px;
+        background: var(--gold);
+        color: var(--navy);
+        font-weight: 800;
+        font-size: 1.15rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .step h3 {
+        margin: 0.15em 0 0.25em;
+        font-size: 1.06rem;
+      }
+      .step p {
+        margin: 0;
+        color: #cfc8b8;
+        font-size: 0.96rem;
+      }
+      code {
+        background: #00000055;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 1px 7px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.9em;
+        color: var(--cream);
+      }
+      .callout {
+        background: #1a1330;
+        border: 1px solid #6b4ea355;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin: 26px 0;
+        font-size: 0.93rem;
+        color: #e6def5;
+      }
+      h2 {
+        margin: 40px 0 14px;
+        font-size: 1.35rem;
+      }
+      .faq {
+        border-top: 1px solid var(--line);
+        padding-top: 8px;
+      }
+      details {
+        border-bottom: 1px solid var(--line);
+        padding: 14px 2px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--cream);
+      }
+      details p {
+        color: #cfc8b8;
+        margin: 0.6em 0 0;
+        font-size: 0.94rem;
+      }
+      footer {
+        text-align: center;
+        margin-top: 54px;
+        color: #8a8fa0;
+        font-size: 0.85rem;
+      }
+      footer a {
+        color: var(--gold);
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="logo">
+          <img
+            src="icons/icon128.png"
+            alt="GigSignal"
+            onerror="this.style.display = 'none'"
+          />
+        </div>
+        <h1>Install GigSignal</h1>
+        <p class="sub">
+          The local Chrome extension that finds low-competition freelance gig
+          opportunities and scores them for you. Runs entirely in your browser —
+          no account, no data leaves your machine.
+        </p>
+        <div class="pill">~60 seconds · No coding</div>
+
+        <div class="cta">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/waseemnasir2k26/gigsignal/archive/refs/heads/master.zip"
+            >⬇ Download Extension (ZIP)</a
+          >
+          <a
+            class="btn btn-ghost"
+            href="https://github.com/waseemnasir2k26/gigsignal"
+            >View on GitHub</a
+          >
+        </div>
+        <p class="note">Free · MIT licensed · Chrome &amp; Edge (Chromium)</p>
+      </header>
+
+      <section class="steps">
+        <div class="step">
+          <div class="num">1</div>
+          <div>
+            <h3>Download the ZIP</h3>
+            <p>
+              Click <b>Download Extension (ZIP)</b> above. Save it anywhere.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <div>
+            <h3>Unzip it</h3>
+            <p>
+              Right-click the downloaded file -> <b>Extract All</b> (Windows) or
+              double-click (Mac). You get a
+              <code>gigsignal-master</code> folder. Remember where it is.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <div>
+            <h3>Open Chrome extensions</h3>
+            <p>
+              Type <code>chrome://extensions</code> in the address bar and press
+              Enter.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">4</div>
+          <div>
+            <h3>Turn on Developer mode</h3>
+            <p>
+              Flip the <b>Developer mode</b> switch in the top-right corner.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">5</div>
+          <div>
+            <h3>Load unpacked</h3>
+            <p>
+              Click <b>Load unpacked</b>, then select the unzipped
+              <code>gigsignal-master</code> folder (the one containing
+              <code>manifest.json</code>).
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="num">6</div>
+          <div>
+            <h3>Start using it</h3>
+            <p>
+              Click the GigSignal icon in your toolbar ->
+              <b>Open Fiverr search &amp; start</b>. The panel docks
+              bottom-right. Paste keywords, hit Start, walk away.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <div class="callout">
+        <b>Heads up:</b> Chrome may show a one-time "Disable developer-mode
+        extensions" popup on startup — that's normal for any extension installed
+        this way. Just click <b>Keep</b> / close it. It disappears once the
+        extension ships on the Chrome Web Store.
+      </div>
+
+      <h2>FAQ</h2>
+      <div class="faq">
+        <details>
+          <summary>Is it safe? Where does my data go?</summary>
+          <p>
+            Everything runs locally in your own logged-in browser. GigSignal
+            does not send your data to any server. Scraped results download as
+            CSV files to your own Downloads folder. Source is fully open on
+            GitHub.
+          </p>
+        </details>
+        <details>
+          <summary>How do I update to a new version?</summary>
+          <p>
+            Download the new ZIP, unzip over the old folder, then click the
+            reload (↻) icon on the GigSignal card in
+            <code>chrome://extensions</code>.
+          </p>
+        </details>
+        <details>
+          <summary>Does it work on Edge / Brave?</summary>
+          <p>
+            Yes — any Chromium browser. Same steps: open the browser's
+            extensions page, enable developer mode, Load unpacked.
+          </p>
+        </details>
+        <details>
+          <summary>The save dialog keeps popping up during a run.</summary>
+          <p>
+            In Chrome settings -> Downloads, turn off "Ask where to save each
+            file before downloading." Then runs are fully hands-off.
+          </p>
+        </details>
+        <details>
+          <summary>Is automated scraping allowed?</summary>
+          <p>
+            Use it responsibly and at human pace. Marketplaces' Terms of Service
+            restrict automated access; aggressive use can risk your account. You
+            are responsible for how you use it.
+          </p>
+        </details>
+      </div>
+
+      <footer>
+        GigSignal by <b>SkynetLabs</b> · Built &amp; designed by
+        <a href="https://waseemnasir.com">waseemnasir.com</a> ·
+        <a href="https://skynetjoe.com">skynetjoe.com</a>
+      </footer>
+    </div>
+  </body>
+</html>
