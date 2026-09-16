@@ -2,6 +2,10 @@
 
 **Chrome MV3 extension by [SkynetLabs](https://skynetjoe.com).** Research freelance-marketplace gigs in your own browser, watch trending keywords, and score low-competition openings for your next offer — all on your machine. No server, no account, no data leaves your computer.
 
+## Status
+
+Last reviewed: September 2026 · release v2026.09
+
 <p align="center">
   <a href="https://github.com/waseemnasir2k26/gigsignal/archive/refs/heads/master.zip">
     <img src="https://img.shields.io/badge/Download%20Extension-ZIP-2ea44f?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Download ZIP">
